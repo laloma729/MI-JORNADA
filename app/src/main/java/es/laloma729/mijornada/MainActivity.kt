@@ -1,6 +1,7 @@
 package es.laloma729.mijornada
 
 import android.app.DatePickerDialog
+import android.os.Build
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteOpenHelper
@@ -68,7 +69,11 @@ class WorkDb(context: Context) : SQLiteOpenHelper(context, "mi_jornada_v2.db", n
 }
 
 class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MiJornadaApp(WorkDb(this)) } }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 410)
+        setContent { MiJornadaApp(WorkDb(this)) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,7 +174,7 @@ fun MiJornadaApp(db: WorkDb) {
                             Text("HORA PREVISTA DE ENTRADA",color=White,fontWeight=FontWeight.SemiBold)
                             TimePair("Entrada prevista",plannedH,plannedM,{plannedH=it},{plannedM=it})
                             Field("Restaurante",noticePlace,{noticePlace=it},"Nombre del restaurante")
-                            Button(onClick={db.saveNotice(noticeDate,time(plannedH,plannedM),noticePlace);refresh();message="Aviso guardado."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR AVISO",color=White) }
+                            Button(onClick={db.saveNotice(noticeDate,time(plannedH,plannedM),noticePlace);AlarmScheduler.schedule(context,noticeDate,time(plannedH,plannedM),noticePlace);refresh();message="Aviso guardado y alarma programada."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR AVISO",color=White) }
                             if(message.isNotBlank()) Text(message,color=Green)
                         }
                         CardBox {
@@ -186,7 +191,7 @@ fun MiJornadaApp(db: WorkDb) {
                                 val chosenNotice=notices.firstOrNull { it.date==chosen }
                                 Text("Prevista: ${chosenNotice?.planned ?: "--:--"}",color=Soft)
                                 TimePair("Hora real de entrada",actualH,actualM,{actualH=it},{actualM=it})
-                                Button(onClick={db.updateActual(chosen,time(actualH,actualM));refresh();message="Entrada real guardada."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR ENTRADA REAL",color=White) }
+                                Button(onClick={db.updateActual(chosen,time(actualH,actualM));AlarmScheduler.cancel(context,chosen);refresh();message="Entrada real guardada."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR ENTRADA REAL",color=White) }
                             }
                             notices.forEach { n ->
                                 Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
