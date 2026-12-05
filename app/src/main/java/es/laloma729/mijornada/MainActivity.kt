@@ -33,13 +33,14 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Bg = Color(0xFF11152B)
-private val Panel = Color(0xFF202B4A)
-private val Panel2 = Color(0xFF303D66)
-private val Purple = Color(0xFFB36BFF)
-private val White = Color(0xFFFFFFFF)
-private val Soft = Color(0xFFE4E9FF)
-private val Green = Color(0xFFA9F0CE)
+private val Bg = Color(0xFF1B100A)
+private val Panel = Color(0xFF321A0D)
+private val Panel2 = Color(0xFF4A260F)
+private val Purple = Color(0xFFFF7A00)
+private val ComicYellow = Color(0xFFFFD34E)
+private val White = Color(0xFFFFF8EE)
+private val Soft = Color(0xFFFFDDB8)
+private val Green = Color(0xFFB9F6CA)
 private val es = Locale("es", "ES")
 private val displayDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", es)
 private fun dateLabel(value: String): String = try { LocalDate.parse(value).format(displayDate) } catch (_: Exception) { value }
@@ -110,7 +111,7 @@ fun MiJornadaApp(db: WorkDb) {
     val monthEarned=monthRecords.sumOf { it.minutes/60.0*it.rate }
     val monthAdvance=monthRecords.sumOf { it.advance }
     val dayRecords=records.filter { it.date==selectedDate }
-    MaterialTheme(colorScheme=darkColorScheme(primary=Purple,background=Bg,surface=Panel,onSurface=White)) {
+    MaterialTheme(colorScheme=darkColorScheme(primary=Purple,secondary=ComicYellow,background=Bg,surface=Panel,onSurface=White)) {
         Box(Modifier.fillMaxSize()) {
             Image(
                 painter = painterResource(id = R.drawable.fondo_jornada),
@@ -121,16 +122,16 @@ fun MiJornadaApp(db: WorkDb) {
             )
             Box(Modifier.fillMaxSize().background(Color(0x55171025)))
             Scaffold(containerColor=Color.Transparent, bottomBar={
-            NavigationBar(containerColor=Panel.copy(alpha=0.82f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
-                listOf("Jornada","Calendario","Resumen").forEachIndexed { index, label ->
+            NavigationBar(containerColor=Color(0xFF241209).copy(alpha=0.97f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
+                listOf("Jornada","Avisos","Resumen","Historial").forEachIndexed { index, label ->
                     NavigationBarItem(selected=tab==index,onClick={tab=index;message=""},icon={},label={Text(label,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,color=White)},colors=NavigationBarItemDefaults.colors(selectedIconColor=White,selectedTextColor=White,unselectedTextColor=Soft,indicatorColor=Purple))
                 }
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text("MI JORNADA LABORAL",color=Soft,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-                Text("Mi Jornada Laboral, siempre con alegría 😹",color=White.copy(alpha=0.96f),fontSize=13.sp,fontWeight=FontWeight.Medium)
-                Text(listOf("Registrar jornada","Calendario de avisos","Resumen mensual")[tab],color=White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+                Text("MI JORNADA LABORAL",color=ComicYellow,fontSize=13.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                Text("¡Tus horas, tus cuentas y todo bajo control! 💥",color=White,fontSize=13.sp,fontWeight=FontWeight.Bold)
+                Text(listOf("Registrar jornada","Avisos y alarmas","Resumen mensual","Días registrados")[tab],color=ComicYellow,fontSize=25.sp,fontWeight=FontWeight.Black)
                 when(tab) {
                     0 -> {
                         CardBox {
@@ -139,12 +140,12 @@ fun MiJornadaApp(db: WorkDb) {
                             Field("Restaurante",place,{place=it},"Nombre del restaurante")
                             Field("Precio por hora (€)",rate,{rate=it},"Ej. 10,50",true)
                             HorizontalLine()
-                            Text("TURNO 1",color=Soft,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("TURNO 1 💥",color=ComicYellow,fontSize=18.sp,fontWeight=FontWeight.Black)
                             TimePair("Entrada",h1i,m1i,{h1i=it},{m1i=it})
                             TimePair("Salida",h1f,m1f,{h1f=it},{m1f=it})
                             Text("Duración: ${durationLabel(mins1)}",color=White,fontWeight=FontWeight.SemiBold)
                             HorizontalLine()
-                            Text("TURNO 2 · OPCIONAL",color=Soft,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("TURNO 2 · OPCIONAL",color=ComicYellow,fontSize=18.sp,fontWeight=FontWeight.Black)
                             Text("Déjalo vacío si haces turno corrido.",color=Soft,fontSize=12.sp)
                             TimePair("Segunda entrada",h2i,m2i,{h2i=it},{m2i=it},true)
                             TimePair("Segunda salida",h2f,m2f,{h2f=it},{m2f=it},true)
@@ -153,7 +154,7 @@ fun MiJornadaApp(db: WorkDb) {
                             Field("Dinero recibido a cuenta (€)",advance,{advance=it},"Ej. 20",true)
                         }
                         CardBox {
-                            Text("RESULTADO DE LA JORNADA",color=White,fontWeight=FontWeight.Bold)
+                            Text("RESULTADO DE LA JORNADA 🏆",color=ComicYellow,fontWeight=FontWeight.Black)
                             BigValue("Horas trabajadas",durationLabel(total))
                             BigValue("Dinero generado",money(earned))
                             BigValue("Anticipo",money(advanceValue))
@@ -179,7 +180,7 @@ fun MiJornadaApp(db: WorkDb) {
                     }
                     1 -> {
                         CardBox {
-                            Text("MARCAR DÍA AVISADO",color=White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                            Text("MARCAR DÍA AVISADO ⏰",color=ComicYellow,fontWeight=FontWeight.Black,fontSize=18.sp)
                             Text("Elige el día y la hora prevista de entrada.",color=Soft,fontSize=13.sp)
                             DateButton(noticeDate) { pickDate(context,noticeDate) { noticeDate=it } }
                             Text("HORA PREVISTA DE ENTRADA",color=White,fontWeight=FontWeight.SemiBold)
@@ -189,7 +190,7 @@ fun MiJornadaApp(db: WorkDb) {
                             if(message.isNotBlank()) Text(message,color=Green)
                         }
                         CardBox {
-                            Text("REGISTRAR ENTRADA REAL",color=White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("REGISTRAR ENTRADA REAL",color=ComicYellow,fontSize=18.sp,fontWeight=FontWeight.Black)
                             Text("Selecciona el aviso y apunta cuándo has entrado realmente.",color=Soft,fontSize=13.sp)
                             if(notices.isEmpty()) Text("Todavía no tienes avisos guardados.",color=Soft)
                             else {
@@ -212,7 +213,7 @@ fun MiJornadaApp(db: WorkDb) {
                             }
                         }
                     }
-                    else -> {
+                    2 -> {
                         CardBox {
                             Text("RESUMEN DE ${monthPrefix.substring(5,7)}/${monthPrefix.substring(0,4)}",color=White,fontWeight=FontWeight.Bold)
                             BigValue("Días trabajados",monthRecords.map{it.date}.distinct().size.toString())
@@ -239,7 +240,7 @@ fun MiJornadaApp(db: WorkDb) {
                             }
                         }
                         CardBox {
-                            Text("DÍAS REGISTRADOS",color=White,fontWeight=FontWeight.Bold)
+                            Text("DÍAS REGISTRADOS · ACCESO RÁPIDO",color=ComicYellow,fontWeight=FontWeight.Black)
                             records.map{it.date}.distinct().sortedDescending().forEach { d ->
                                 Row(Modifier.fillMaxWidth().clickable { selectedDate=d }.padding(vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween) {
                                     Text(dateLabel(d),color=White,fontWeight=FontWeight.SemiBold)
@@ -248,6 +249,25 @@ fun MiJornadaApp(db: WorkDb) {
                                 HorizontalLine()
                             }
                             if(records.isEmpty()) Text("Todavía no has guardado jornadas.",color=Soft)
+                        }
+                    }
+                    3 -> {
+                        CardBox {
+                            Text("HISTORIAL DE JORNADAS",color=ComicYellow,fontWeight=FontWeight.Black,fontSize=19.sp)
+                            Text("Pulsa un día para abrir su resumen completo.",color=Soft,fontSize=13.sp)
+                            val historyDates = records.map { it.date }.distinct().sortedDescending()
+                            if (historyDates.isEmpty()) Text("Todavía no tienes días registrados.",color=Soft)
+                            historyDates.forEach { day ->
+                                val dayTotal = records.filter { it.date == day }.sumOf { it.minutes }
+                                Row(Modifier.fillMaxWidth().clickable { selectedDate=day; tab=2 }.padding(vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(dateLabel(day),color=White,fontWeight=FontWeight.Black,fontSize=16.sp)
+                                        Text("${records.count { it.date == day }} registro(s)",color=Soft,fontSize=12.sp)
+                                    }
+                                    Text(durationLabel(dayTotal) + "  ›",color=ComicYellow,fontWeight=FontWeight.Black,fontSize=13.sp)
+                                }
+                                HorizontalLine()
+                            }
                         }
                     }
                 }
@@ -259,10 +279,10 @@ fun MiJornadaApp(db: WorkDb) {
 
 @Composable private fun CardBox(content:@Composable ColumnScope.()->Unit) {
     Card(
-        colors=CardDefaults.cardColors(containerColor=Panel.copy(alpha=0.76f)),
+        colors=CardDefaults.cardColors(containerColor=Panel.copy(alpha=0.94f)),
         shape=RoundedCornerShape(22.dp),
         modifier=Modifier.fillMaxWidth(),
-        border=androidx.compose.foundation.BorderStroke(1.dp, White.copy(alpha=0.18f))
+        border=androidx.compose.foundation.BorderStroke(2.dp, ComicYellow.copy(alpha=0.72f))
     ) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
