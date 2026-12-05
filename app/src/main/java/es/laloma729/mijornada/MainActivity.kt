@@ -46,20 +46,25 @@ private val displayDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", es)
 private fun dateLabel(value: String): String = try { LocalDate.parse(value).format(displayDate) } catch (_: Exception) { value }
 private fun todayIso(): String = LocalDate.now().toString()
 
-data class ShiftRecord(val id: Long, val date: String, val place: String, val start1: String, val end1: String, val start2: String, val end2: String, val minutes: Int, val rate: Double, val advance: Double)
+data class ShiftRecord(val id: Long, val date: String, val entryDate: String, val place: String, val start1: String, val end1: String, val start2: String, val end2: String, val minutes: Int, val rate: Double, val advance: Double)
 data class WorkNotice(val id: Long, val date: String, val planned: String, val actual: String, val place: String)
 
-class WorkDb(context: Context) : SQLiteOpenHelper(context, "mi_jornada_v2.db", null, 1) {
+class WorkDb(context: Context) : SQLiteOpenHelper(context, "mi_jornada_v2.db", null, 2) {
     override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
-        db.execSQL("CREATE TABLE shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, place TEXT NOT NULL, start1 TEXT NOT NULL, end1 TEXT NOT NULL, start2 TEXT NOT NULL, end2 TEXT NOT NULL, minutes INTEGER NOT NULL, rate REAL NOT NULL, advance REAL NOT NULL)")
+        db.execSQL("CREATE TABLE shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, entry_date TEXT NOT NULL, place TEXT NOT NULL, start1 TEXT NOT NULL, end1 TEXT NOT NULL, start2 TEXT NOT NULL, end2 TEXT NOT NULL, minutes INTEGER NOT NULL, rate REAL NOT NULL, advance REAL NOT NULL)")
         db.execSQL("CREATE TABLE notices(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL UNIQUE, planned TEXT NOT NULL, actual TEXT NOT NULL DEFAULT '', place TEXT NOT NULL)")
     }
-    override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
-    fun saveShift(date:String, place:String, s1:String, e1:String, s2:String, e2:String, minutes:Int, rate:Double, advance:Double) {
-        val v=ContentValues().apply { put("date",date); put("place",place); put("start1",s1); put("end1",e1); put("start2",s2); put("end2",e2); put("minutes",minutes); put("rate",rate); put("advance",advance) }
+    override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) {
+            db.execSQL("ALTER TABLE shifts ADD COLUMN entry_date TEXT NOT NULL DEFAULT ''")
+            db.execSQL("UPDATE shifts SET entry_date = date WHERE entry_date = ''")
+        }
+    }
+    fun saveShift(date:String, entryDate:String, place:String, s1:String, e1:String, s2:String, e2:String, minutes:Int, rate:Double, advance:Double) {
+        val v=ContentValues().apply { put("date",date); put("entry_date",entryDate); put("place",place); put("start1",s1); put("end1",e1); put("start2",s2); put("end2",e2); put("minutes",minutes); put("rate",rate); put("advance",advance) }
         writableDatabase.insert("shifts",null,v)
     }
-    fun shifts():List<ShiftRecord> = readableDatabase.rawQuery("SELECT * FROM shifts ORDER BY date DESC,id DESC",null).use { c -> buildList { while(c.moveToNext()) add(ShiftRecord(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getInt(7),c.getDouble(8),c.getDouble(9))) } }
+    fun shifts():List<ShiftRecord> = readableDatabase.rawQuery("SELECT id,date,place,start1,end1,start2,end2,minutes,rate,advance,entry_date FROM shifts ORDER BY date DESC,id DESC",null).use { c -> buildList { while(c.moveToNext()) add(ShiftRecord(c.getLong(0),c.getString(1),c.getString(10).ifBlank { c.getString(1) },c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getInt(7),c.getDouble(8),c.getDouble(9))) } }
     fun saveNotice(date:String, planned:String, place:String) {
         val v=ContentValues().apply { put("date",date); put("planned",planned); put("place",place) }
         writableDatabase.insertWithOnConflict("notices",null,v,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
@@ -81,6 +86,7 @@ class MainActivity : ComponentActivity() {
 fun MiJornadaApp(db: WorkDb) {
     var tab by remember { mutableIntStateOf(0) }
     var date by remember { mutableStateOf(todayIso()) }
+    var entryDate by remember { mutableStateOf(todayIso()) }
     var place by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("10") }
     var advance by remember { mutableStateOf("0") }
@@ -135,7 +141,9 @@ fun MiJornadaApp(db: WorkDb) {
                 when(tab) {
                     0 -> {
                         CardBox {
-                            Text("FECHA DEL TRABAJO",color=White,fontWeight=FontWeight.SemiBold)
+                            Text("FECHA DE ENTRADA",color=ComicYellow,fontWeight=FontWeight.Black)
+                            DateButton(entryDate) { pickDate(context,entryDate) { entryDate=it } }
+                            Text("FECHA DEL TRABAJO",color=ComicYellow,fontWeight=FontWeight.Black)
                             DateButton(date) { pickDate(context,date) { date=it } }
                             Field("Restaurante",place,{place=it},"Nombre del restaurante")
                             Field("Precio por hora (€)",rate,{rate=it},"Ej. 10,50",true)
@@ -163,11 +171,13 @@ fun MiJornadaApp(db: WorkDb) {
                                 if(total<=0 || (h2i.isNotBlank()!=h2f.isNotBlank())) message="Completa correctamente las entradas y salidas."
                                 else {
                                     val savedDate = date
-                                    db.saveShift(savedDate,place.ifBlank{"Sin indicar"},time(h1i,m1i),time(h1f,m1f),if(h2i.isBlank()) "" else time(h2i,m2i),if(h2f.isBlank()) "" else time(h2f,m2f),total,hourly,advanceValue)
+                                    val savedEntryDate = entryDate
+                                    db.saveShift(savedDate,savedEntryDate,place.ifBlank{"Sin indicar"},time(h1i,m1i),time(h1f,m1f),if(h2i.isBlank()) "" else time(h2i,m2i),if(h2f.isBlank()) "" else time(h2f,m2f),total,hourly,advanceValue)
                                     refresh()
                                     selectedDate = savedDate
                                     tab = 2
                                     date = todayIso()
+                                    entryDate = todayIso()
                                     place = ""
                                     advance = "0"
                                     h1i = "09"; m1i = "00"; h1f = "17"; m1f = "00"
@@ -230,6 +240,7 @@ fun MiJornadaApp(db: WorkDb) {
                             else dayRecords.forEach { r ->
                                 HorizontalLine()
                                 Text(dateLabel(r.date)+" · "+r.place,color=White,fontWeight=FontWeight.Bold)
+                                Text("Fecha de entrada: ${dateLabel(r.entryDate)}",color=Soft,fontSize=12.sp)
                                 BigValue("Turno 1","${r.start1} – ${r.end1}")
                                 if(r.start2.isNotBlank()) BigValue("Turno 2","${r.start2} – ${r.end2}")
                                 BigValue("Horas trabajadas",durationLabel(r.minutes))
@@ -262,7 +273,7 @@ fun MiJornadaApp(db: WorkDb) {
                                 Row(Modifier.fillMaxWidth().clickable { selectedDate=day; tab=2 }.padding(vertical=10.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f)) {
                                         Text(dateLabel(day),color=White,fontWeight=FontWeight.Black,fontSize=16.sp)
-                                        Text("${records.count { it.date == day }} registro(s)",color=Soft,fontSize=12.sp)
+                                        Text("Entrada: ${dateLabel(records.first { it.date == day }.entryDate)} · ${records.count { it.date == day }} registro(s)",color=Soft,fontSize=12.sp)
                                     }
                                     Text(durationLabel(dayTotal) + "  ›",color=ComicYellow,fontWeight=FontWeight.Black,fontSize=13.sp)
                                 }
