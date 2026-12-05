@@ -134,7 +134,7 @@ fun MiJornadaApp(db: WorkDb) {
                 }
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text("MI JORNADA LABORAL",color=ComicYellow,fontSize=13.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
                 Text("¡Tus horas, tus cuentas y todo bajo control! 💥",color=White,fontSize=13.sp,fontWeight=FontWeight.Bold)
                 Text(listOf("Registrar jornada","Avisos y alarmas","Resumen mensual","Días registrados")[tab],color=ComicYellow,fontSize=25.sp,fontWeight=FontWeight.Black)
@@ -295,7 +295,7 @@ fun MiJornadaApp(db: WorkDb) {
         modifier=Modifier.fillMaxWidth(),
         border=androidx.compose.foundation.BorderStroke(2.dp, ComicYellow.copy(alpha=0.72f))
     ) {
-        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
 }
 @Composable private fun HorizontalLine() { HorizontalDivider(color=ComicYellow.copy(alpha=0.42f), thickness=1.dp) }
