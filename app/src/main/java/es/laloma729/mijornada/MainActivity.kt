@@ -1,145 +1,269 @@
 package es.laloma729.mijornada
 
+import android.app.DatePickerDialog
+import android.content.ContentValues
+import android.content.Context
+import android.database.sqlite.SQLiteOpenHelper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-private val Navy = Color(0xFF101827)
-private val Panel = Color(0xFF1B293B)
-private val Mint = Color(0xFF4DE0B5)
-private val Muted = Color(0xFF9AAABD)
-private fun fecha(ms: Long) = SimpleDateFormat("EEE, d MMM · HH:mm", Locale("es", "ES")).format(Date(ms))
-private fun duracion(ms: Long): String { val h=ms.coerceAtLeast(0)/3600000; val m=(ms.coerceAtLeast(0)/60000)%60; return "%02d:%02d".format(h,m) }
-private fun tiempo(j: Jornada, now: Long): Long = ((j.fin ?: now)-j.inicio-j.pausaMs-(j.pausaInicio?.let { now-it } ?: 0L)).coerceAtLeast(0)
+private val Bg = Color(0xFF171025)
+private val Panel = Color(0xFF302044)
+private val Panel2 = Color(0xFF493260)
+private val Purple = Color(0xFF8755B5)
+private val White = Color(0xFFFFFFFF)
+private val Soft = Color(0xFFE6D8F7)
+private val Green = Color(0xFFA9F0CE)
+private val es = Locale("es", "ES")
+private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+private val displayDate = SimpleDateFormat("dd/MM/yyyy", es)
+private fun dateLabel(value: String): String = try { displayDate.format(iso.parse(value)!!) } catch (_: Exception) { value }
+private fun todayIso(): String = iso.format(Date())
+
+data class ShiftRecord(val id: Long, val date: String, val place: String, val start1: String, val end1: String, val start2: String, val end2: String, val minutes: Int, val rate: Double, val advance: Double)
+data class WorkNotice(val id: Long, val date: String, val planned: String, val actual: String, val place: String)
+
+class WorkDb(context: Context) : SQLiteOpenHelper(context, "mi_jornada_v2.db", null, 1) {
+    override fun onCreate(db: android.database.sqlite.SQLiteDatabase) {
+        db.execSQL("CREATE TABLE shifts(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, place TEXT NOT NULL, start1 TEXT NOT NULL, end1 TEXT NOT NULL, start2 TEXT NOT NULL, end2 TEXT NOT NULL, minutes INTEGER NOT NULL, rate REAL NOT NULL, advance REAL NOT NULL)")
+        db.execSQL("CREATE TABLE notices(id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL UNIQUE, planned TEXT NOT NULL, actual TEXT NOT NULL DEFAULT '', place TEXT NOT NULL)")
+    }
+    override fun onUpgrade(db: android.database.sqlite.SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    fun saveShift(date:String, place:String, s1:String, e1:String, s2:String, e2:String, minutes:Int, rate:Double, advance:Double) {
+        val v=ContentValues().apply { put("date",date); put("place",place); put("start1",s1); put("end1",e1); put("start2",s2); put("end2",e2); put("minutes",minutes); put("rate",rate); put("advance",advance) }
+        writableDatabase.insert("shifts",null,v)
+    }
+    fun shifts():List<ShiftRecord> = readableDatabase.rawQuery("SELECT * FROM shifts ORDER BY date DESC,id DESC",null).use { c -> buildList { while(c.moveToNext()) add(ShiftRecord(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getString(6),c.getInt(7),c.getDouble(8),c.getDouble(9))) } }
+    fun saveNotice(date:String, planned:String, place:String) {
+        val v=ContentValues().apply { put("date",date); put("planned",planned); put("place",place) }
+        writableDatabase.insertWithOnConflict("notices",null,v,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+    }
+    fun updateActual(date:String, actual:String) { writableDatabase.update("notices",ContentValues().apply { put("actual",actual) },"date=?", arrayOf(date)) }
+    fun notices():List<WorkNotice> = readableDatabase.rawQuery("SELECT * FROM notices ORDER BY date",null).use { c -> buildList { while(c.moveToNext()) add(WorkNotice(c.getLong(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4))) } }
+}
 
 class MainActivity : ComponentActivity() {
- override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MiJornadaApp(JornadaDb(this)) } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { MiJornadaApp(WorkDb(this)) } }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MiJornadaApp(db: JornadaDb) {
- var activa by remember { mutableStateOf(db.activa()) }
- var lista by remember { mutableStateOf(db.todas()) }
- var servicio by remember { mutableStateOf("") }
- var cobro by remember { mutableStateOf("") }
- var notas by remember { mutableStateOf("") }
- var ahora by remember { mutableLongStateOf(System.currentTimeMillis()) }
- var tab by remember { mutableIntStateOf(0) }
- var cierre by remember { mutableStateOf(false) }
- LaunchedEffect(Unit) { while (true) { ahora=System.currentTimeMillis(); delay(1000) } }
- fun actualizar() { activa=db.activa(); lista=db.todas() }
- val hoy=lista.filter { SimpleDateFormat("yyyyMMdd",Locale.getDefault()).format(Date(it.inicio))==SimpleDateFormat("yyyyMMdd",Locale.getDefault()).format(Date(ahora)) }
- val totalHoy=hoy.sumOf { tiempo(it,ahora) }
- val semana=lista.filter { ahora-it.inicio < 7L*86400000 }.sumOf { tiempo(it,ahora) }
- MaterialTheme(colorScheme=darkColorScheme(primary=Mint,background=Navy,surface=Panel,onSurface=Color.White)) {
-  Scaffold(containerColor=Navy,bottomBar={
-   NavigationBar(containerColor=Panel) {
-    NavigationBarItem(tab==0,{tab=0},{Icon(Icons.Default.Timer,null)},label={Text("Jornada")})
-    NavigationBarItem(tab==1,{tab=1},{Icon(Icons.Default.History,null)},label={Text("Historial")})
-    NavigationBarItem(tab==2,{tab=2},{Icon(Icons.Default.BarChart,null)},label={Text("Resumen")})
-   }
-  }) { pad ->
-   Column(Modifier.fillMaxSize().padding(pad).padding(horizontal=20.dp)) {
-    Row(Modifier.fillMaxWidth().padding(top=22.dp,bottom=18.dp),verticalAlignment=Alignment.CenterVertically) {
-     Column(Modifier.weight(1f)) {
-      Text("MI JORNADA",color=Mint,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
-      Text(listOf("Control diario","Historial","Tus números")[tab],color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
-     }
-     Icon(Icons.Default.CalendarMonth,null,tint=Muted,modifier=Modifier.size(28.dp))
-    }
-    when(tab) {
-     0 -> {
-      Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(24.dp),modifier=Modifier.fillMaxWidth()) {
-       Column(Modifier.padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-        Text(if(activa==null) "TIEMPO TRABAJADO HOY" else if(activa?.pausaInicio!=null) "PAUSA EN CURSO" else "JORNADA EN CURSO",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Bold)
-        Spacer(Modifier.height(10.dp)); Text(duracion(totalHoy),color=Mint,fontSize=48.sp,fontWeight=FontWeight.Bold); Text(fecha(ahora),color=Muted,fontSize=13.sp)
-        Spacer(Modifier.height(20.dp))
-        if(activa==null) {
-         OutlinedTextField(servicio,{servicio=it},Modifier.fillMaxWidth(),label={Text("Servicio o actividad")},placeholder={Text("Ej. Reparto, mantenimiento…")},singleLine=true)
-         Spacer(Modifier.height(14.dp))
-         Button(onClick={db.iniciar(servicio.trim());servicio="";actualizar()},modifier=Modifier.fillMaxWidth().height(54.dp),colors=ButtonDefaults.buttonColors(containerColor=Mint),shape=RoundedCornerShape(16.dp)) {
-          Icon(Icons.Default.PlayArrow,null,tint=Navy); Spacer(Modifier.width(8.dp)); Text("INICIAR JORNADA",color=Navy,fontWeight=FontWeight.Bold)
-         }
-        } else {
-         Text("Inicio: "+fecha(activa!!.inicio),color=Muted,fontSize=13.sp); Spacer(Modifier.height(16.dp))
-         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-          OutlinedButton(onClick={db.pausa(activa!!.id,activa!!.pausaInicio);actualizar()},modifier=Modifier.weight(1f)) {
-           Icon(if(activa!!.pausaInicio==null) Icons.Default.Pause else Icons.Default.PlayArrow,null); Spacer(Modifier.width(6.dp)); Text(if(activa!!.pausaInicio==null) "Pausar" else "Reanudar")
-          }
-          Button(onClick={cierre=true},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFE36D75))) {
-           Icon(Icons.Default.Stop,null); Spacer(Modifier.width(6.dp)); Text("Finalizar")
-          }
-         }
+fun MiJornadaApp(db: WorkDb) {
+    var tab by remember { mutableIntStateOf(0) }
+    var date by remember { mutableStateOf(todayIso()) }
+    var place by remember { mutableStateOf("") }
+    var rate by remember { mutableStateOf("10") }
+    var advance by remember { mutableStateOf("0") }
+    var h1i by remember { mutableStateOf("09") }; var m1i by remember { mutableStateOf("00") }
+    var h1f by remember { mutableStateOf("17") }; var m1f by remember { mutableStateOf("00") }
+    var h2i by remember { mutableStateOf("") }; var m2i by remember { mutableStateOf("00") }
+    var h2f by remember { mutableStateOf("") }; var m2f by remember { mutableStateOf("00") }
+    var noticeDate by remember { mutableStateOf(todayIso()) }
+    var plannedH by remember { mutableStateOf("13") }; var plannedM by remember { mutableStateOf("00") }
+    var noticePlace by remember { mutableStateOf("") }
+    var actualH by remember { mutableStateOf("13") }; var actualM by remember { mutableStateOf("00") }
+    var actualDate by remember { mutableStateOf(todayIso()) }
+    var selectedDate by remember { mutableStateOf(todayIso()) }
+    var records by remember { mutableStateOf(db.shifts()) }
+    var notices by remember { mutableStateOf(db.notices()) }
+    var message by remember { mutableStateOf("") }
+    val context= LocalContext.current
+    fun refresh() { records=db.shifts(); notices=db.notices() }
+    val mins1=duration(h1i,m1i,h1f,m1f)
+    val mins2=duration(h2i,m2i,h2f,m2f)
+    val total=mins1+mins2
+    val hourly=rate.replace(",",".").toDoubleOrNull() ?: 0.0
+    val earned=total/60.0*hourly
+    val advanceValue=advance.replace(",",".").toDoubleOrNull() ?: 0.0
+    val monthPrefix=selectedDate.take(7)
+    val monthRecords=records.filter { it.date.startsWith(monthPrefix) }
+    val monthMinutes=monthRecords.sumOf { it.minutes }
+    val monthEarned=monthRecords.sumOf { it.minutes/60.0*it.rate }
+    val monthAdvance=monthRecords.sumOf { it.advance }
+    val dayRecords=records.filter { it.date==selectedDate }
+    MaterialTheme(colorScheme=darkColorScheme(primary=Purple,background=Bg,surface=Panel,onSurface=White)) {
+        Scaffold(containerColor=Bg, bottomBar={
+            NavigationBar(containerColor=Panel, tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
+                listOf("Jornada","Calendario","Resumen").forEachIndexed { index, label ->
+                    NavigationBarItem(selected=tab==index,onClick={tab=index;message=""},icon={},label={Text(label,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,color=White)},colors=NavigationBarItemDefaults.colors(selectedIconColor=White,selectedTextColor=White,unselectedTextColor=Soft,indicatorColor=Purple))
+                }
+            }
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=14.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                Text("MI JORNADA",color=Soft,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+                Text(listOf("Registrar jornada","Calendario de avisos","Resumen mensual")[tab],color=White,fontSize=25.sp,fontWeight=FontWeight.Bold)
+                when(tab) {
+                    0 -> {
+                        CardBox {
+                            Text("FECHA DEL TRABAJO",color=White,fontWeight=FontWeight.SemiBold)
+                            DateButton(date) { pickDate(context,date) { date=it } }
+                            Field("Restaurante",place,{place=it},"Nombre del restaurante")
+                            Field("Precio por hora (€)",rate,{rate=it},"Ej. 10,50",true)
+                            HorizontalLine()
+                            Text("TURNO 1",color=Soft,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            TimePair("Entrada",h1i,m1i,{h1i=it},{m1i=it})
+                            TimePair("Salida",h1f,m1f,{h1f=it},{m1f=it})
+                            Text("Duración: ${durationLabel(mins1)}",color=White,fontWeight=FontWeight.SemiBold)
+                            HorizontalLine()
+                            Text("TURNO 2 · OPCIONAL",color=Soft,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("Déjalo vacío si haces turno corrido.",color=Soft,fontSize=12.sp)
+                            TimePair("Segunda entrada",h2i,m2i,{h2i=it},{m2i=it},true)
+                            TimePair("Segunda salida",h2f,m2f,{h2f=it},{m2f=it},true)
+                            Text("Duración: ${durationLabel(mins2)}",color=White,fontWeight=FontWeight.SemiBold)
+                            HorizontalLine()
+                            Field("Dinero recibido a cuenta (€)",advance,{advance=it},"Ej. 20",true)
+                        }
+                        CardBox {
+                            Text("RESULTADO DE LA JORNADA",color=White,fontWeight=FontWeight.Bold)
+                            BigValue("Horas trabajadas",durationLabel(total))
+                            BigValue("Dinero generado",money(earned))
+                            BigValue("Anticipo",money(advanceValue))
+                            BigValue("Pendiente de cobrar",money(earned-advanceValue))
+                            Button(onClick={
+                                if(total<=0 || (h2i.isNotBlank()!=h2f.isNotBlank())) message="Completa correctamente las entradas y salidas."
+                                else { db.saveShift(date,place.ifBlank{"Sin indicar"},time(h1i,m1i),time(h1f,m1f),if(h2i.isBlank()) "" else time(h2i,m2i),if(h2f.isBlank()) "" else time(h2f,m2f),total,hourly,advanceValue); refresh(); message="Jornada guardada correctamente." }
+                            },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR JORNADA",color=White,fontWeight=FontWeight.Bold) }
+                            if(message.isNotBlank()) Text(message,color=Green)
+                        }
+                    }
+                    1 -> {
+                        CardBox {
+                            Text("MARCAR DÍA AVISADO",color=White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+                            Text("Elige el día y la hora prevista de entrada.",color=Soft,fontSize=13.sp)
+                            DateButton(noticeDate) { pickDate(context,noticeDate) { noticeDate=it } }
+                            Text("HORA PREVISTA DE ENTRADA",color=White,fontWeight=FontWeight.SemiBold)
+                            TimePair("Entrada prevista",plannedH,plannedM,{plannedH=it},{plannedM=it})
+                            Field("Restaurante",noticePlace,{noticePlace=it},"Nombre del restaurante")
+                            Button(onClick={db.saveNotice(noticeDate,time(plannedH,plannedM),noticePlace);refresh();message="Aviso guardado."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR AVISO",color=White) }
+                            if(message.isNotBlank()) Text(message,color=Green)
+                        }
+                        CardBox {
+                            Text("REGISTRAR ENTRADA REAL",color=White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("Selecciona el aviso y apunta cuándo has entrado realmente.",color=Soft,fontSize=13.sp)
+                            if(notices.isEmpty()) Text("Todavía no tienes avisos guardados.",color=Soft)
+                            else {
+                                var expanded by remember { mutableStateOf(false) }
+                                var chosen by remember { mutableStateOf(notices.first().date) }
+                                ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it}) {
+                                    OutlinedTextField(value=dateLabel(chosen),onValueChange={},readOnly=true,label={Text("Día avisado")},modifier=Modifier.menuAnchor().fillMaxWidth(),colors=fieldColors())
+                                    ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) { notices.forEach { n -> DropdownMenuItem(text={Text("${dateLabel(n.date)} · ${n.place}")},onClick={chosen=n.date;actualDate=n.date;expanded=false}) } }
+                                }
+                                val chosenNotice=notices.firstOrNull { it.date==chosen }
+                                Text("Prevista: ${chosenNotice?.planned ?: "--:--"}",color=Soft)
+                                TimePair("Hora real de entrada",actualH,actualM,{actualH=it},{actualM=it})
+                                Button(onClick={db.updateActual(chosen,time(actualH,actualM));refresh();message="Entrada real guardada."},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR ENTRADA REAL",color=White) }
+                            }
+                            notices.forEach { n ->
+                                Row(Modifier.fillMaxWidth().padding(vertical=5.dp),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) { Text(dateLabel(n.date),color=White,fontWeight=FontWeight.Bold); Text("${n.place} · Prevista ${n.planned}",color=Soft,fontSize=12.sp) }
+                                    Text(if(n.actual.isBlank()) "Pendiente" else "Entraste ${n.actual}",color=Green,fontSize=12.sp)
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        CardBox {
+                            Text("RESUMEN DE ${monthPrefix.substring(5,7)}/${monthPrefix.substring(0,4)}",color=White,fontWeight=FontWeight.Bold)
+                            BigValue("Días trabajados",monthRecords.map{it.date}.distinct().size.toString())
+                            BigValue("Horas trabajadas",durationLabel(monthMinutes))
+                            BigValue("Dinero generado",money(monthEarned))
+                            BigValue("Anticipos",money(monthAdvance))
+                            BigValue("Pendiente de cobrar",money(monthEarned-monthAdvance))
+                        }
+                        CardBox {
+                            Text("CONSULTAR UN DÍA",color=White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("Elige cualquier fecha para ver todos sus datos.",color=Soft,fontSize=13.sp)
+                            DateButton(selectedDate) { pickDate(context,selectedDate) { selectedDate=it } }
+                            if(dayRecords.isEmpty()) Text("No hay jornadas guardadas el ${dateLabel(selectedDate)}.",color=Soft)
+                            else dayRecords.forEach { r ->
+                                HorizontalLine()
+                                Text(dateLabel(r.date)+" · "+r.place,color=White,fontWeight=FontWeight.Bold)
+                                BigValue("Turno 1","${r.start1} – ${r.end1}")
+                                if(r.start2.isNotBlank()) BigValue("Turno 2","${r.start2} – ${r.end2}")
+                                BigValue("Horas trabajadas",durationLabel(r.minutes))
+                                BigValue("Tarifa por hora",money(r.rate))
+                                BigValue("Dinero generado",money(r.minutes/60.0*r.rate))
+                                BigValue("Anticipo",money(r.advance))
+                                BigValue("Pendiente",money(r.minutes/60.0*r.rate-r.advance))
+                            }
+                        }
+                        CardBox {
+                            Text("DÍAS REGISTRADOS",color=White,fontWeight=FontWeight.Bold)
+                            records.map{it.date}.distinct().sortedDescending().forEach { d ->
+                                Row(Modifier.fillMaxWidth().clickable { selectedDate=d }.padding(vertical=9.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                                    Text(dateLabel(d),color=White,fontWeight=FontWeight.SemiBold)
+                                    Text("Consultar  ›",color=Soft)
+                                }
+                                HorizontalLine()
+                            }
+                            if(records.isEmpty()) Text("Todavía no has guardado jornadas.",color=Soft)
+                        }
+                    }
+                }
+            }
         }
-       }
-      }
-      Spacer(Modifier.height(18.dp))
-      Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) { StatCard("HOY",duracion(totalHoy),Modifier.weight(1f)); StatCard("ÚLTIMOS 7 DÍAS",duracion(semana),Modifier.weight(1f)) }
-      Spacer(Modifier.height(18.dp)); Text("ÚLTIMOS REGISTROS",color=Muted,fontSize=12.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.height(8.dp))
-      if(lista.isEmpty()) Text("Tus jornadas aparecerán aquí al registrar la primera.",color=Muted) else lista.take(3).forEach { JornadaRow(it) }
-     }
-     1 -> if(lista.isEmpty()) Text("Todavía no hay jornadas guardadas.",color=Muted) else LazyColumn(verticalArrangement=Arrangement.spacedBy(10.dp)) { items(lista,key={it.id}) { JornadaRow(it) } }
-     else -> {
-      StatCard("HORAS · HOY",duracion(totalHoy),Modifier.fillMaxWidth()); Spacer(Modifier.height(12.dp))
-      StatCard("HORAS · ÚLTIMOS 7 DÍAS",duracion(semana),Modifier.fillMaxWidth()); Spacer(Modifier.height(12.dp))
-      StatCard("COBROS REGISTRADOS HOY","€ %.2f".format(hoy.sumOf { it.cobro }),Modifier.fillMaxWidth()); Spacer(Modifier.height(18.dp))
-      Text("Los datos se guardan en el teléfono y funcionan sin conexión.",color=Muted,fontSize=13.sp)
-     }
     }
-   }
-  }
-  if(cierre && activa!=null) AlertDialog(onDismissRequest={cierre=false},title={Text("Cerrar jornada")},text={
-   Column {
-    Text("Registra el importe cobrado y alguna nota si lo necesitas."); Spacer(Modifier.height(8.dp))
-    OutlinedTextField(cobro,{cobro=it},label={Text("Cobro (€)")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Decimal),singleLine=true)
-    Spacer(Modifier.height(8.dp)); OutlinedTextField(notas,{notas=it},label={Text("Notas")},minLines=2)
-   }
-  },confirmButton={TextButton(onClick={
-   db.finalizar(activa!!.id,activa!!.pausaInicio,cobro.replace(",",".").toDoubleOrNull()?:0.0,notas)
-   cobro="";notas="";cierre=false;actualizar()
-  }) { Text("Guardar y finalizar") }},dismissButton={TextButton(onClick={cierre=false}) { Text("Cancelar") }})
- }
 }
-@Composable
-private fun StatCard(label:String,value:String,modifier:Modifier=Modifier) {
- Card(modifier,colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(18.dp)) {
-  Column(Modifier.padding(16.dp)) { Text(label,color=Muted,fontSize=10.sp,fontWeight=FontWeight.Bold); Spacer(Modifier.height(6.dp)); Text(value,color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold) }
- }
+
+@Composable private fun CardBox(content:@Composable ColumnScope.()->Unit) { Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content) } }
+@Composable private fun HorizontalLine() { HorizontalDivider(color=Color(0xFF80629C)) }
+@Composable private fun BigValue(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text(label,color=Soft,fontSize=13.sp,modifier=Modifier.weight(1f)); Text(value,color=White,fontWeight=FontWeight.Bold,fontSize=15.sp) } }
+@Composable private fun Field(label:String,value:String,onChange:(String)->Unit,placeholder:String,numeric:Boolean=false) { OutlinedTextField(value=value,onValueChange=onChange,label={Text(label,color=Soft)},placeholder={Text(placeholder,color=Soft.copy(alpha=.65f))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Decimal else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),colors=fieldColors()) }
+@Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedBorderColor=Purple,unfocusedBorderColor=Soft.copy(alpha=.6f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
+@Composable private fun TimePair(label:String,hour:String,minute:String,onHour:(String)->Unit,onMinute:(String)->Unit,optional:Boolean=false) {
+    Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Text(label,color=White,fontWeight=FontWeight.SemiBold)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            TimeDropdown("Hora",hour,(0..23).map{it.toString().padStart(2,'0')},onHour,Modifier.weight(1f),optional)
+            TimeDropdown("Minutos",minute,(0..59).map{it.toString().padStart(2,'0')},onMinute,Modifier.weight(1f),false)
+        }
+    }
 }
-@Composable
-private fun JornadaRow(j:Jornada) {
- Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()) {
-  Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
-   Column(Modifier.weight(1f)) {
-    Text(j.servicio.ifBlank { "Jornada" },color=Color.White,fontWeight=FontWeight.SemiBold)
-    Text(fecha(j.inicio),color=Muted,fontSize=12.sp)
-    if(j.fin!=null) Text("Fin: "+fecha(j.fin),color=Muted,fontSize=11.sp)
-   }
-   Column(horizontalAlignment=Alignment.End) {
-    Text(duracion(tiempo(j,j.fin?:System.currentTimeMillis())),color=Mint,fontWeight=FontWeight.Bold)
-    if(j.cobro>0) Text("€ %.2f".format(j.cobro),color=Muted,fontSize=12.sp)
-   }
-  }
- }
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun TimeDropdown(label:String,value:String,options:List<String>,onSelect:(String)->Unit,modifier:Modifier,allowBlank:Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it},modifier=modifier) {
+        OutlinedTextField(value=if(value.isBlank()) "--" else value,onValueChange={},readOnly=true,label={Text(label,color=Soft)},modifier=Modifier.menuAnchor().fillMaxWidth(),colors=fieldColors(),singleLine=true)
+        ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
+            if(allowBlank) DropdownMenuItem(text={Text("Sin segundo turno")},onClick={onSelect("");expanded=false})
+            options.forEach { v -> DropdownMenuItem(text={Text(v)},onClick={onSelect(v);expanded=false}) }
+        }
+    }
 }
+@Composable private fun DateButton(value:String,onClick:()->Unit) { OutlinedButton(onClick=onClick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=White)) { Text(dateLabel(value),fontSize=16.sp,fontWeight=FontWeight.Bold) } }
+private fun pickDate(context:Context,current:String,onPicked:(String)->Unit) {
+    val c=Calendar.getInstance()
+    try { val d=iso.parse(current)!!; c.time=d } catch (_:Exception) {}
+    DatePickerDialog(context,{_,y,m,d -> onPicked(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d))},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()
+}
+private fun time(h:String,m:String)= "${h.padStart(2,'0')}:${m.padStart(2,'0')}"
+private fun duration(h1:String,m1:String,h2:String,m2:String):Int {
+    if(h1.isBlank()||h2.isBlank()) return 0
+    val a=(h1.toIntOrNull()?:0)*60+(m1.toIntOrNull()?:0)
+    val b=(h2.toIntOrNull()?:0)*60+(m2.toIntOrNull()?:0)
+    return (b-a+1440)%1440
+}
+private fun durationLabel(minutes:Int)="${minutes/60} h ${(minutes%60).toString().padStart(2,'0')} min"
+private fun money(value:Double)="%.2f €".format(Locale("es","ES"),value)
