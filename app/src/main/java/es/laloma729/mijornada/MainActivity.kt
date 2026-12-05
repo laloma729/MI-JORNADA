@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -19,6 +20,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -104,15 +107,25 @@ fun MiJornadaApp(db: WorkDb) {
     val monthAdvance=monthRecords.sumOf { it.advance }
     val dayRecords=records.filter { it.date==selectedDate }
     MaterialTheme(colorScheme=darkColorScheme(primary=Purple,background=Bg,surface=Panel,onSurface=White)) {
-        Scaffold(containerColor=Bg, bottomBar={
-            NavigationBar(containerColor=Panel, tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
+        Box(Modifier.fillMaxSize()) {
+            Image(
+                painter = painterResource(id = R.mipmap.ic_launcher),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.30f
+            )
+            Box(Modifier.fillMaxSize().background(Color(0xA6171025)))
+            Scaffold(containerColor=Color.Transparent, bottomBar={
+            NavigationBar(containerColor=Panel.copy(alpha=0.82f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
                 listOf("Jornada","Calendario","Resumen").forEachIndexed { index, label ->
                     NavigationBarItem(selected=tab==index,onClick={tab=index;message=""},icon={},label={Text(label,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,color=White)},colors=NavigationBarItemDefaults.colors(selectedIconColor=White,selectedTextColor=White,unselectedTextColor=Soft,indicatorColor=Purple))
                 }
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=14.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text("MI JORNADA",color=Soft,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+                Text("MI JORNADA LABORAL",color=Soft,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
+                Text("Mi Jornada Laboral, siempre con alegría 😹",color=White.copy(alpha=0.96f),fontSize=13.sp,fontWeight=FontWeight.Medium)
                 Text(listOf("Registrar jornada","Calendario de avisos","Resumen mensual")[tab],color=White,fontSize=25.sp,fontWeight=FontWeight.Bold)
                 when(tab) {
                     0 -> {
@@ -223,11 +236,21 @@ fun MiJornadaApp(db: WorkDb) {
                     }
                 }
             }
+            }
         }
     }
 }
 
-@Composable private fun CardBox(content:@Composable ColumnScope.()->Unit) { Card(colors=CardDefaults.cardColors(containerColor=Panel),shape=RoundedCornerShape(22.dp),modifier=Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content) } }
+@Composable private fun CardBox(content:@Composable ColumnScope.()->Unit) {
+    Card(
+        colors=CardDefaults.cardColors(containerColor=Panel.copy(alpha=0.76f)),
+        shape=RoundedCornerShape(22.dp),
+        modifier=Modifier.fillMaxWidth(),
+        border=androidx.compose.foundation.BorderStroke(1.dp, White.copy(alpha=0.18f))
+    ) {
+        Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
+    }
+}
 @Composable private fun HorizontalLine() { HorizontalDivider(color=Color(0xFF80629C)) }
 @Composable private fun BigValue(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text(label,color=Soft,fontSize=13.sp,modifier=Modifier.weight(1f)); Text(value,color=White,fontWeight=FontWeight.Bold,fontSize=15.sp) } }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit,placeholder:String,numeric:Boolean=false) { OutlinedTextField(value=value,onValueChange=onChange,label={Text(label,color=Soft)},placeholder={Text(placeholder,color=Soft.copy(alpha=.65f))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Decimal else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),colors=fieldColors()) }
