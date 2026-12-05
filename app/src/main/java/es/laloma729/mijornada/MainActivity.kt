@@ -33,12 +33,12 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val Bg = Color(0xFF171025)
-private val Panel = Color(0xFF302044)
-private val Panel2 = Color(0xFF493260)
-private val Purple = Color(0xFF8755B5)
+private val Bg = Color(0xFF11152B)
+private val Panel = Color(0xFF202B4A)
+private val Panel2 = Color(0xFF303D66)
+private val Purple = Color(0xFFB36BFF)
 private val White = Color(0xFFFFFFFF)
-private val Soft = Color(0xFFE6D8F7)
+private val Soft = Color(0xFFE4E9FF)
 private val Green = Color(0xFFA9F0CE)
 private val es = Locale("es", "ES")
 private val displayDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", es)
@@ -127,7 +127,7 @@ fun MiJornadaApp(db: WorkDb) {
                 }
             }
         }) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=16.dp, vertical=14.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Text("MI JORNADA LABORAL",color=Soft,fontSize=12.sp,fontWeight=FontWeight.Bold,letterSpacing=2.sp)
                 Text("Mi Jornada Laboral, siempre con alegría 😹",color=White.copy(alpha=0.96f),fontSize=13.sp,fontWeight=FontWeight.Medium)
                 Text(listOf("Registrar jornada","Calendario de avisos","Resumen mensual")[tab],color=White,fontSize=25.sp,fontWeight=FontWeight.Bold)
@@ -270,7 +270,7 @@ fun MiJornadaApp(db: WorkDb) {
 @Composable private fun HorizontalLine() { HorizontalDivider(color=Color(0xFF80629C)) }
 @Composable private fun BigValue(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text(label,color=Soft,fontSize=13.sp,modifier=Modifier.weight(1f)); Text(value,color=White,fontWeight=FontWeight.Bold,fontSize=15.sp) } }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit,placeholder:String,numeric:Boolean=false) { OutlinedTextField(value=value,onValueChange=onChange,label={Text(label,color=Soft)},placeholder={Text(placeholder,color=Soft.copy(alpha=.65f))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Decimal else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),colors=fieldColors()) }
-@Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedBorderColor=Purple,unfocusedBorderColor=Soft.copy(alpha=.6f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
+@Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedContainerColor=Color(0xFF11182F),unfocusedContainerColor=Color(0xFF11182F),focusedBorderColor=Purple,unfocusedBorderColor=Soft.copy(alpha=.72f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
 @Composable private fun TimePair(label:String,hour:String,minute:String,onHour:(String)->Unit,onMinute:(String)->Unit,optional:Boolean=false) {
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(label,color=White,fontWeight=FontWeight.SemiBold)
@@ -284,7 +284,7 @@ fun MiJornadaApp(db: WorkDb) {
 @Composable private fun TimeDropdown(label:String,value:String,options:List<String>,onSelect:(String)->Unit,modifier:Modifier,allowBlank:Boolean) {
     var expanded by remember { mutableStateOf(false) }
     ExposedDropdownMenuBox(expanded=expanded,onExpandedChange={expanded=it},modifier=modifier) {
-        OutlinedTextField(value=if(value.isBlank()) "--" else value,onValueChange={},readOnly=true,label={Text(label,color=Soft)},modifier=Modifier.menuAnchor().fillMaxWidth(),colors=fieldColors(),singleLine=true)
+        OutlinedTextField(value=if(value.isBlank()) "--" else value,onValueChange={},readOnly=true,label={Text(label,color=Soft,fontSize=12.sp)},textStyle=androidx.compose.ui.text.TextStyle(fontSize=22.sp,fontWeight=FontWeight.ExtraBold,color=White),modifier=Modifier.menuAnchor().fillMaxWidth(),colors=fieldColors(),singleLine=true)
         ExposedDropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
             if(allowBlank) DropdownMenuItem(text={Text("Sin segundo turno")},onClick={onSelect("");expanded=false})
             options.forEach { v -> DropdownMenuItem(text={Text(v)},onClick={onSelect(v);expanded=false}) }
