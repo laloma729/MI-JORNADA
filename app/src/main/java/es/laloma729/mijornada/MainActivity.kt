@@ -29,8 +29,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Date
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val Bg = Color(0xFF171025)
@@ -41,10 +41,9 @@ private val White = Color(0xFFFFFFFF)
 private val Soft = Color(0xFFE6D8F7)
 private val Green = Color(0xFFA9F0CE)
 private val es = Locale("es", "ES")
-private val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-private val displayDate = SimpleDateFormat("dd/MM/yyyy", es)
-private fun dateLabel(value: String): String = try { displayDate.format(iso.parse(value)!!) } catch (_: Exception) { value }
-private fun todayIso(): String = iso.format(Date())
+private val displayDate = DateTimeFormatter.ofPattern("dd/MM/yyyy", es)
+private fun dateLabel(value: String): String = try { LocalDate.parse(value).format(displayDate) } catch (_: Exception) { value }
+private fun todayIso(): String = LocalDate.now().toString()
 
 data class ShiftRecord(val id: Long, val date: String, val place: String, val start1: String, val end1: String, val start2: String, val end2: String, val minutes: Int, val rate: Double, val advance: Double)
 data class WorkNotice(val id: Long, val date: String, val planned: String, val actual: String, val place: String)
@@ -161,7 +160,19 @@ fun MiJornadaApp(db: WorkDb) {
                             BigValue("Pendiente de cobrar",money(earned-advanceValue))
                             Button(onClick={
                                 if(total<=0 || (h2i.isNotBlank()!=h2f.isNotBlank())) message="Completa correctamente las entradas y salidas."
-                                else { db.saveShift(date,place.ifBlank{"Sin indicar"},time(h1i,m1i),time(h1f,m1f),if(h2i.isBlank()) "" else time(h2i,m2i),if(h2f.isBlank()) "" else time(h2f,m2f),total,hourly,advanceValue); refresh(); message="Jornada guardada correctamente." }
+                                else {
+                                    val savedDate = date
+                                    db.saveShift(savedDate,place.ifBlank{"Sin indicar"},time(h1i,m1i),time(h1f,m1f),if(h2i.isBlank()) "" else time(h2i,m2i),if(h2f.isBlank()) "" else time(h2f,m2f),total,hourly,advanceValue)
+                                    refresh()
+                                    selectedDate = savedDate
+                                    tab = 2
+                                    date = todayIso()
+                                    place = ""
+                                    advance = "0"
+                                    h1i = "09"; m1i = "00"; h1f = "17"; m1f = "00"
+                                    h2i = ""; m2i = "00"; h2f = ""; m2f = "00"
+                                    message = ""
+                                }
                             },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Purple)) { Text("GUARDAR JORNADA",color=White,fontWeight=FontWeight.Bold) }
                             if(message.isNotBlank()) Text(message,color=Green)
                         }
@@ -282,9 +293,10 @@ fun MiJornadaApp(db: WorkDb) {
 }
 @Composable private fun DateButton(value:String,onClick:()->Unit) { OutlinedButton(onClick=onClick,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.outlinedButtonColors(contentColor=White)) { Text(dateLabel(value),fontSize=16.sp,fontWeight=FontWeight.Bold) } }
 private fun pickDate(context:Context,current:String,onPicked:(String)->Unit) {
-    val c=Calendar.getInstance()
-    try { val d=iso.parse(current)!!; c.time=d } catch (_:Exception) {}
-    DatePickerDialog(context,{_,y,m,d -> onPicked(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d))},c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show()
+    val selected = try { LocalDate.parse(current) } catch (_:Exception) { LocalDate.now() }
+    DatePickerDialog(context,{_,y,m,d ->
+        onPicked(String.format(Locale.US,"%04d-%02d-%02d",y,m+1,d))
+    },selected.year,selected.monthValue-1,selected.dayOfMonth).show()
 }
 private fun time(h:String,m:String)= "${h.padStart(2,'0')}:${m.padStart(2,'0')}"
 private fun duration(h1:String,m1:String,h2:String,m2:String):Int {
