@@ -124,20 +124,20 @@ fun MiJornadaApp(db: WorkDb) {
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.30f
+                alpha = 0.92f
             )
-            Box(Modifier.fillMaxSize().background(Color(0xAA1B100A)))
+            Box(Modifier.fillMaxSize().background(Color(0x221B100A)))
             Scaffold(containerColor=Color.Transparent, bottomBar={
-            NavigationBar(containerColor=Color(0xFF241209).copy(alpha=0.97f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
+            NavigationBar(containerColor=Color(0xB8241209), tonalElevation=0.dp, modifier=Modifier.height(68.dp)) {
                 listOf("Jornada","Avisos","Resumen","Historial").forEachIndexed { index, label ->
-                    NavigationBarItem(selected=tab==index,onClick={tab=index;message=""},icon={},label={Text(label,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,color=White)},colors=NavigationBarItemDefaults.colors(selectedIconColor=White,selectedTextColor=White,unselectedTextColor=Soft,indicatorColor=Purple))
+                    NavigationBarItem(selected=tab==index,onClick={tab=index;message=""},icon={},label={Text(label,fontSize=11.sp,fontWeight=FontWeight.Bold,maxLines=1,color=White)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF1B100A),selectedTextColor=ComicYellow,unselectedTextColor=White,indicatorColor=ComicYellow))
                 }
             }
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal=12.dp, vertical=8.dp), verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text("MI JORNADA LABORAL",color=ComicYellow,fontSize=13.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
+                Text("MI JORNADA LABORAL",color=ComicYellow,fontSize=15.sp,fontWeight=FontWeight.Black,letterSpacing=2.sp)
                 Text("¡Tus horas, tus cuentas y todo bajo control! 💥",color=White,fontSize=13.sp,fontWeight=FontWeight.Bold)
-                Text(listOf("Registrar jornada","Avisos y alarmas","Resumen mensual","Días registrados")[tab],color=ComicYellow,fontSize=25.sp,fontWeight=FontWeight.Black)
+                Text(listOf("¡A TRABAJAR! 💥","AVISOS Y ALARMAS ⏰","RESUMEN MENSUAL 🏆","MI HISTORIAL 📅")[tab],color=ComicYellow,fontSize=24.sp,fontWeight=FontWeight.Black)
                 when(tab) {
                     0 -> {
                         CardBox {
@@ -290,10 +290,11 @@ fun MiJornadaApp(db: WorkDb) {
 
 @Composable private fun CardBox(content:@Composable ColumnScope.()->Unit) {
     Card(
-        colors=CardDefaults.cardColors(containerColor=Panel.copy(alpha=0.94f)),
-        shape=RoundedCornerShape(22.dp),
+        colors=CardDefaults.cardColors(containerColor=Color(0x99321A0D)),
+        shape=RoundedCornerShape(24.dp),
         modifier=Modifier.fillMaxWidth(),
-        border=androidx.compose.foundation.BorderStroke(2.dp, ComicYellow.copy(alpha=0.72f))
+        elevation=CardDefaults.cardElevation(defaultElevation=10.dp),
+        border=androidx.compose.foundation.BorderStroke(1.8.dp, ComicYellow.copy(alpha=0.92f))
     ) {
         Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp),content=content)
     }
@@ -301,7 +302,7 @@ fun MiJornadaApp(db: WorkDb) {
 @Composable private fun HorizontalLine() { HorizontalDivider(color=ComicYellow.copy(alpha=0.42f), thickness=1.dp) }
 @Composable private fun BigValue(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text(label,color=Soft,fontSize=13.sp,modifier=Modifier.weight(1f)); Text(value,color=White,fontWeight=FontWeight.Bold,fontSize=15.sp) } }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit,placeholder:String,numeric:Boolean=false) { OutlinedTextField(value=value,onValueChange=onChange,label={Text(label,color=Soft)},placeholder={Text(placeholder,color=Soft.copy(alpha=.65f))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Decimal else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),colors=fieldColors()) }
-@Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedContainerColor=Color(0xFF11182F),unfocusedContainerColor=Color(0xFF11182F),focusedBorderColor=Purple,unfocusedBorderColor=Soft.copy(alpha=.72f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
+@Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedContainerColor=Color(0xAA321A0D),unfocusedContainerColor=Color(0xAA321A0D),focusedBorderColor=ComicYellow,unfocusedBorderColor=ComicYellow.copy(alpha=.72f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
 @Composable private fun TimePair(label:String,hour:String,minute:String,onHour:(String)->Unit,onMinute:(String)->Unit,optional:Boolean=false) {
     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
         Text(label,color=White,fontWeight=FontWeight.SemiBold)
