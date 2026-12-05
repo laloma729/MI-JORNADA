@@ -124,9 +124,9 @@ fun MiJornadaApp(db: WorkDb) {
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.68f
+                alpha = 0.30f
             )
-            Box(Modifier.fillMaxSize().background(Color(0x55171025)))
+            Box(Modifier.fillMaxSize().background(Color(0xAA1B100A)))
             Scaffold(containerColor=Color.Transparent, bottomBar={
             NavigationBar(containerColor=Color(0xFF241209).copy(alpha=0.97f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
                 listOf("Jornada","Avisos","Resumen","Historial").forEachIndexed { index, label ->
@@ -225,7 +225,7 @@ fun MiJornadaApp(db: WorkDb) {
                     }
                     2 -> {
                         CardBox {
-                            Text("RESUMEN DE ${monthPrefix.substring(5,7)}/${monthPrefix.substring(0,4)}",color=White,fontWeight=FontWeight.Bold)
+                            Text("RESUMEN DE ${monthPrefix.substring(5,7)}/${monthPrefix.substring(0,4)}",color=ComicYellow,fontWeight=FontWeight.Black)
                             BigValue("Días trabajados",monthRecords.map{it.date}.distinct().size.toString())
                             BigValue("Horas trabajadas",durationLabel(monthMinutes))
                             BigValue("Dinero generado",money(monthEarned))
@@ -233,7 +233,7 @@ fun MiJornadaApp(db: WorkDb) {
                             BigValue("Pendiente de cobrar",money(monthEarned-monthAdvance))
                         }
                         CardBox {
-                            Text("CONSULTAR UN DÍA",color=White,fontSize=18.sp,fontWeight=FontWeight.Bold)
+                            Text("CONSULTAR UN DÍA",color=ComicYellow,fontSize=18.sp,fontWeight=FontWeight.Black)
                             Text("Elige cualquier fecha para ver todos sus datos.",color=Soft,fontSize=13.sp)
                             DateButton(selectedDate) { pickDate(context,selectedDate) { selectedDate=it } }
                             if(dayRecords.isEmpty()) Text("No hay jornadas guardadas el ${dateLabel(selectedDate)}.",color=Soft)
@@ -298,7 +298,7 @@ fun MiJornadaApp(db: WorkDb) {
         Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp),content=content)
     }
 }
-@Composable private fun HorizontalLine() { HorizontalDivider(color=Color(0xFF80629C)) }
+@Composable private fun HorizontalLine() { HorizontalDivider(color=ComicYellow.copy(alpha=0.42f), thickness=1.dp) }
 @Composable private fun BigValue(label:String,value:String) { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) { Text(label,color=Soft,fontSize=13.sp,modifier=Modifier.weight(1f)); Text(value,color=White,fontWeight=FontWeight.Bold,fontSize=15.sp) } }
 @Composable private fun Field(label:String,value:String,onChange:(String)->Unit,placeholder:String,numeric:Boolean=false) { OutlinedTextField(value=value,onValueChange=onChange,label={Text(label,color=Soft)},placeholder={Text(placeholder,color=Soft.copy(alpha=.65f))},singleLine=true,keyboardOptions=KeyboardOptions(keyboardType=if(numeric) KeyboardType.Decimal else KeyboardType.Text),modifier=Modifier.fillMaxWidth(),colors=fieldColors()) }
 @Composable private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedTextColor=White,unfocusedTextColor=White,focusedContainerColor=Color(0xFF11182F),unfocusedContainerColor=Color(0xFF11182F),focusedBorderColor=Purple,unfocusedBorderColor=Soft.copy(alpha=.72f),focusedLabelColor=Soft,unfocusedLabelColor=Soft,cursorColor=White)
