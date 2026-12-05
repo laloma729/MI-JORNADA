@@ -109,7 +109,7 @@ fun MiJornadaApp(db: WorkDb) {
     MaterialTheme(colorScheme=darkColorScheme(primary=Purple,background=Bg,surface=Panel,onSurface=White)) {
         Box(Modifier.fillMaxSize()) {
             Image(
-                painter = painterResource(id = R.mipmap.ic_launcher),
+                painter = painterResource(id = R.drawable.fondo_jornada),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
