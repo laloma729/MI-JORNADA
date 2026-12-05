@@ -113,9 +113,9 @@ fun MiJornadaApp(db: WorkDb) {
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
-                alpha = 0.30f
+                alpha = 0.68f
             )
-            Box(Modifier.fillMaxSize().background(Color(0xA6171025)))
+            Box(Modifier.fillMaxSize().background(Color(0x55171025)))
             Scaffold(containerColor=Color.Transparent, bottomBar={
             NavigationBar(containerColor=Panel.copy(alpha=0.82f), tonalElevation=0.dp, modifier=Modifier.height(64.dp)) {
                 listOf("Jornada","Calendario","Resumen").forEachIndexed { index, label ->
